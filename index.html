@@ -326,7 +326,8 @@ const ENT={on:false,t:0,hold:0,u:0,yaw0:0,ag:.3,z0:9.7,gate:[],ring:null,sign:nu
 let CARHK=null,CARF=null,CARELB=0;
 const LUT={tE:0,tP:0,eh:100,eb:100,r:{pSt:0,pGr:0,eHead:0,eBody:0,down:0,tkDef:0,tkMiss:0}};   // estatística da luta: tE = dano que VOCÊ causou, tP = dano que ELE causou (em % da vida total de cada um); r = só o round atual
 const CREW={on:false,seated:false,t:0,q:[],qT:0,qMode:'',b:{},chat:14,last:'',endSaid:false,subT:0,spot:{candy:{x:-3.9,z:-2.3},alexie:{x:3.9,z:-2.3}}};   // equipe de corner (Candy/Alexie) do lado de fora do octógono   // ganchos da carreira (Parte 2): ficam aqui no começo pra reset()/hurt()/strike() poderem chamar antes do bloco da carreira existir
-const DBG={m:'',t:-99},dbg=m=>{DBG.m=m;DBG.t=performance.now()/1000};   // registro do último evento (aparece no HUD sobre o inimigo por 40 s)
+const DBG={m:'',t:-99},dbg=m=>{DBG.m=m;DBG.t=performance.now()/1000};
+const FE={k:'',t:0};function frameErr(e,onde){try{const m=String(e&&e.message||e),st=String(e&&e.stack||'').split('\n').find(x=>/:\d+:\d+/.test(x))||'',k=(onde||'')+m+st;if(k===FE.k&&performance.now()-FE.t<5000)return;FE.k=k;FE.t=performance.now();dbg('ERRO '+(onde||'quadro')+': '+m+' '+st.trim().slice(-70));const d=document.getElementById('err');if(d&&d.textContent.length<4000)d.textContent+='ERRO('+(onde||'quadro')+'): '+m+' '+st.trim().slice(-90)+'\n'}catch(_){}}   // sem try/catch no laço, qualquer erro num quadro cancelava o render e a câmera do VR congelava   // registro do último evento (aparece no HUD sobre o inimigo por 40 s)
 const GR_G=1,GR_E=2,GR_H=4,GR_B=8,GR_I=16;
 // ---------- Física ----------
 const cfg=new A.btDefaultCollisionConfiguration(),W=new A.btDiscreteDynamicsWorld(new A.btCollisionDispatcher(cfg),new A.btDbvtBroadphase(),new A.btSequentialImpulseConstraintSolver(),cfg);
@@ -1288,17 +1289,17 @@ function plReverse(){
  rig.position.x+=px-wp.x+ox/l*.25;rig.position.z+=pz-wp.z+oz/l*.25;
  try{if(typeof diAtivo=='function'&&diAtivo())DI.f.chao.rev++}catch(e){}plUp();crouch=true;PL.sh=.8;PL.flash=.3;snd(130,.6);hands.forEach(h=>buzz(h,.9,120));dbg('VOCÊ REVERTEU: inimigo no chão, você por cima!');grFlash('VOCÊ REVERTEU!','Você está por cima','#39ff6a');return true}
 function grFloorTick(dt,vr){if(GRF.t>0)GRF.t-=dt;
- if(MODE!='fight'){PL.fd=false;PL.lock=0;PL.fdY=0;PL.gnd=false;PL.ph=false;PL.gT=0;if(PL.rigDrop){PL.rigDrop=0;if(vr)rig.position.y=0}grHud();return}
+ if(MODE!='fight'){PL.over=false;PL.fd=false;PL.lock=0;PL.fdY=0;PL.gnd=false;PL.ph=false;PL.gT=0;if(PL.rigDrop){PL.rigDrop=0;if(vr)rig.position.y=0}grHud();return}
  const hy=vr?cam.position.y:eyeH;PL.hy=hy;
  // sensor físico (com histerese): cabeça rente ao chão
  // Exceção: se o inimigo está no chão e o jogador está em cima (posição de montada / prestes a montar),
  // a câmera baixa por agachamento físico — não por queda. Suprimir PL.ph evita que PL.gnd cancele mnt.
  // Verifica posição horizontal (dTorSup) sem depender de enemy.mnt (cobre o primeiro frame também).
- let _aboveEnemy=false;
+ let _aboveEnemy=false;PL.over=false;
  try{if(typeof enemy!='undefined'&&enemy&&enemy.P){const _pel=enemy.P.pelvis,_ch=enemy.P.chest;
   if(_pel.p.y<.62){
    const _wp=(grFloorTick._v||(grFloorTick._v=new THREE.Vector3()));cam.getWorldPosition(_wp);
-   _aboveEnemy=Math.min(Math.hypot(_wp.x-_ch.p.x,_wp.z-_ch.p.z),Math.hypot(_wp.x-_pel.p.x,_wp.z-_pel.p.z))<.9}}}catch(e){}
+   const _dm=Math.min(Math.hypot(_wp.x-_ch.p.x,_wp.z-_ch.p.z),Math.hypot(_wp.x-_pel.p.x,_wp.z-_pel.p.z));_aboveEnemy=_dm<.9;PL.over=_dm<1.4}}}catch(e){}   // PL.over: inimigo caído e você colado nele -> a esfera física do seu corpo (pbody) sai de cena (ver loop principal)
  if(!PL.ph&&hy<.55&&!_aboveEnemy)PL.ph=true;else if(PL.ph&&(hy>.75||_aboveEnemy))PL.ph=false;
  PL.fdY+=((PL.fd?1:0)-PL.fdY)*Math.min(1,dt*(PL.fd?1.5:5));   // cai devagar (~2 s) pra dar tempo de deitar; levantar é rápido
  if(vr&&rig.position.y!==0)rig.position.y=0;   // no VR a câmera NUNCA é mexida: quem deita no chão é você, de verdade
@@ -8715,7 +8716,7 @@ function aqTick(raw){if(R.xr.isPresenting||raw>.25){AQ.n=AQ.sum=0;return}AQ.sum+
  else if(a<.0175&&AQ.pr<AQ.max&&AQ.t>AQ.cool){AQ.pr=Math.min(AQ.max,AQ.pr+.25);R.setPixelRatio(AQ.pr)}}
 const CDLK={on:0,x:0,z:0};
 function cdLock(){if(MODE=='car'&&CD.built&&CD.st=='pad'){if(!CDLK.on){CDLK.on=1;CDLK.x=rig.position.x;CDLK.z=rig.position.z}rig.position.x=CDLK.x;rig.position.z=CDLK.z}else CDLK.on=0}   // treino com o Candy (manoplas): trava a posição virtual na marca; stick, corrida no lugar e empurrão de NPC não movem mais. Só andar de verdade no VR
-R.setAnimationLoop(ts=>{FT=(ts||performance.now())/1000;
+R.setAnimationLoop(ts=>{try{FT=(ts||performance.now())/1000;
  const rawDt=clock.getDelta();aqTick(rawDt);vrqTick(rawDt);const dt=Math.min(rawDt,.033)||.016,vr=R.xr.isPresenting;let mx=jx+(keys.d?1:0)-(keys.a?1:0),mz=jy+(keys.s?1:0)-(keys.w?1:0),turn=0,rs=false;
  VRON=vr;roomWalls(vr);const entW=ENT.on&&MODE=='fight';
  if(vr){mx=mz=0;if(MODE!='car'&&!entW)rig.position.set(0,0,0);rig.rotation.y=DRV.on?DRV.ry:(MODE=='fight'?FRY:0);const ss=R.xr.getSession();let ts=false,ds=false;if(ss)for(const src of ss.inputSources){const gp=src.gamepad;if(!gp)continue;if((MODE=='car'||entW)&&src.handedness=='left'&&gp.axes.length>3){mx=gp.axes[2];mz=gp.axes[3]}
@@ -8724,7 +8725,7 @@ R.setAnimationLoop(ts=>{FT=(ts||performance.now())/1000;
   /* sem reinício por botão do controle */
   if(Math.hypot(mx,mz)<.15)mx=mz=0}
  else{rig.rotation.y=yaw;cam.rotation.set(pitch+PL.sh*Math.sin(performance.now()*.09)*.05,PL.sh*Math.cos(performance.now()*.11)*.04,0);eyeH+=((PL.fd?.28:crouch?.8:1.65)-eyeH)*Math.min(1,dt*(PL.fd?1.5:6));cam.position.y=eyeH}
- grFloorTick(dt,vr);drvPre(dt);nbPre(dt);rig.updateMatrixWorld(true);if(DI.f)diTick(dt);
+ try{grFloorTick(dt,vr)}catch(e){frameErr(e,'grFloorTick')}drvPre(dt);nbPre(dt);rig.updateMatrixWorld(true);if(DI.f)diTick(dt);
  const eye=cam.getWorldPosition(new THREE.Vector3()),fw=cam.getWorldDirection(new THREE.Vector3());fw.y=0;fw.normalize();
  let rv=0;if(vr&&(MODE=='car'||entW)&&!DRV.on&&!NB.on&&!(CD.built&&CD.st=='pad'))rv=runTick(dt);else if(RUN.ok)runReset();
  if(rv>.05){const k=rv<.6?1:1-Math.exp(-dt/.12);RUN.hx+=(fw.x-RUN.hx)*k;RUN.hz+=(fw.z-RUN.hz)*k;const hl=Math.hypot(RUN.hx,RUN.hz)||1,hx=RUN.hx/hl,hz=RUN.hz/hl,n=Math.ceil(rv*dt/.12),sd=rv*dt/n;
@@ -8744,8 +8745,8 @@ R.setAnimationLoop(ts=>{FT=(ts||performance.now())/1000;
   if(!h.gr)h.rgL=0;if(h.gr&&!h.j&&!h.rgL)h.grab();else if(!h.gr&&h.j)h.rel();
   h.setBare(MODE=='car'&&!SP.on&&CD.st!='pad'&&CD.st!='pick'&&CD.st!='ir'&&CD.st!='volta'&&CD.st!='guarda');
   h.place(dt);orientGlove(h,eye,fw,dt);handPose(h,dt);celFinger(h);(MODELO_COTOVELO=='antigo'?elbowOfAntigo:elbowOf)(h,eye,fw,dt);cdPadStop(h)}
- for(const h of hands)whooshChk(h);armBar();tt.setIdentity();tt.setOrigin(setV(eye.x,Math.max(eye.y-.45,.4),eye.z));pbody.getMotionState().setWorldTransform(tt);
- if(MODE=='fight')enemy.update(dt,eye);
+ for(const h of hands)whooshChk(h);armBar();tt.setIdentity();tt.setOrigin(setV(eye.x,PL.over?-50:Math.max(eye.y-.45,.4),eye.z));pbody.getMotionState().setWorldTransform(tt);   // agachado em cima do inimigo caído, a esfera (raio .25, centro a 40 cm do chão) entrava no corpo dele: corpo cinemático dentro do ragdoll = física instável (a câmera travava). Colado nele, ela sai de cena
+ if(MODE=='fight'){try{enemy.update(dt,eye)}catch(e){frameErr(e,'enemy.update')}}
  // golpes do jogador: detectados ANTES do passo da física, com a pose do rival do quadro anterior. Depois do passo a luva já tinha empurrado a cabeça (colisão), e o golpe forte errava o alvo, caía no braço ou marcava o ponto crítico errado
  const now=performance.now()/1000;
  for(const h of hands){if(h.j||RD.ph!='fight')continue;const spd=h.v.length();if(spd<HMIN)continue;   // HMIN: captura até toques bem fracos (antes só acima de 2.2 m/s)
@@ -8783,14 +8784,14 @@ R.setAnimationLoop(ts=>{FT=(ts||performance.now())/1000;
  for(const p of GR){if(!(Math.abs(p.p.x)<8&&Math.abs(p.p.z)<8&&p.p.y>-1&&p.p.y<5)){hands.forEach(h=>h.rel());if(p.owner){dbg('CORPO FORA: '+p.name+' '+p.p.x.toFixed(1)+','+p.p.y.toFixed(1)+','+p.p.z.toFixed(1));enemy.respawn()}else{dbg('BOLA FORA');ball.reset()}break}
   if(p.owner){const l=p.b.getAngularVelocity(),a=Math.hypot(l.x(),l.y(),l.z());if(a>16)p.b.setAngularVelocity(setV(l.x()*16/a,l.y()*16/a,l.z()*16/a));
    const o=p.owner,nm=p.name,free=o.st=='fight'&&o.bal>=.5&&o.nog<=0&&!(o.kt>0)&&!o.hn,cap=free?(/^(ua|fa|h[LR])/.test(nm)?10:/^(pelvis|abdomen|chest|head)$/.test(nm)?2.2/*ANTES: 2.8*/:/^ft/.test(nm)?5:3.5):10,sv=p.v.length();if(sv>cap)p.b.setLinearVelocity(setV(p.v.x*cap/sv,p.v.y*cap/sv,p.v.z*cap/sv))}}   // em pé e equilibrado: o corpo não passa de ~3 m/s por empurrão/soco comum
- bxTick(dt);wrTick(dt);if(MODE=='train')trainTick(dt,now);if((MODE=='car'||SP.ph)&&!PRI.on){farmTick(dt);cdTick(dt,now);fvTick(dt);npcTick(dt);celularTick(dt,now);nbTick(dt,now);carPosTick(dt);espChip();spTick(dt,now);drvTick(dt,now);cityTick(dt,now)}carClockTick(dt);priTick(dt);propTick(dt);arenaTick(dt);entTick(dt);if(MODE=='fight'){lutTick(dt);crewTick(dt)}entFadeTick(dt);musTick();if(MODE=='menu')menuTick(dt,now);crowdTick(dt);
+ bxTick(dt);try{wrTick(dt)}catch(e){frameErr(e,'wrTick')}if(MODE=='train')trainTick(dt,now);if((MODE=='car'||SP.ph)&&!PRI.on){farmTick(dt);cdTick(dt,now);fvTick(dt);npcTick(dt);celularTick(dt,now);nbTick(dt,now);carPosTick(dt);espChip();spTick(dt,now);drvTick(dt,now);cityTick(dt,now)}carClockTick(dt);priTick(dt);propTick(dt);arenaTick(dt);entTick(dt);if(MODE=='fight'){lutTick(dt);crewTick(dt)}entFadeTick(dt);musTick();if(MODE=='menu')menuTick(dt,now);crowdTick(dt);
  dropsUpdate(dt);updTg();enemy.bloodUpdate(dt);enemy.visuals(dt);sparksUpdate(dt);
  window.AUDMODE=MODE;window.AUDCAM=cam;audLife(dt);PL.flash=Math.max(0,PL.flash-dt*1.5);PL.sh=Math.max(0,PL.sh-dt*4);{const fo=PL.flash+(PL.hp<.3*plMax()?.15:0);fl.material.opacity=fo;fl.visible=fo>.004}
  updHud(dt);
  if(!(enemy.st=='fin'||PL.hp<=0)){rdTick(dt);if(RD.ph=='fight'||RD.ph=='rest'){PL.hp=Math.min(plMax()-PL.inj,PL.hp+.2*dt);if(enemy.st=='fight')enemy.regen(.3*dt)}}   // regeneração natural: 0,3% da vida por segundo (você e ele)
  {let m='';if(!SP.on&&(enemy.st=='fin'||PL.hp<=0||RD.ph=='over')){endT+=dt;m=RD.ph=='over'?RD.res:enemy.st=='fin'?'VITÓRIA!':(WRR.on?'PINADO!':'NOCAUTEADO');endTick(m,dt)}else if(RD.ph=='ready')m='A LUTA COMEÇA EM '+Math.max(1,Math.ceil(RD.cd))+'\nPrepare-se';else if(RD.ph=='rest')m='DESCANSO '+fmt(RD.t)+'\nVá ao seu corner: continuar / desistir (luva 4s)';else if(enemy.st!='fight')m='KNOCKDOWN '+Math.ceil(enemy.dt2);else if(RD.fl>0)m='ROUND '+RD.n;else if(entW&&ENT.t<6)m='Caminhe até o octógono\nFique no círculo verde pra lutar';const me=$('msg');if(me.textContent!==m)me.textContent=m}
  hudT-=dt;fpsA+=(1/dt-fpsA)*.05;
- cdLock();rig.updateMatrixWorld(true);drvMirrorRender();if(HV.on)hvFrame();else R.render(scene,cam)});
+ cdLock();rig.updateMatrixWorld(true);drvMirrorRender();if(HV.on)hvFrame();else R.render(scene,cam)}catch(e){frameErr(e,'quadro');try{rig.updateMatrixWorld(true);R.render(scene,cam)}catch(_){}}});
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
 // ---------- TOQUE NA TELA = "luva" clicando (celular/PC fora do VR) ----------
 // Toque rápido no personagem abre o painel; toque nos botões do painel 3D aciona eles.
