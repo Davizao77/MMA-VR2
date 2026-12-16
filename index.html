@@ -7013,10 +7013,11 @@ function carPropGera(){const p=CAR.prop,rng=carRng(carHash(CAR.criada+'|prop|'+C
 // completa a lista até PROP_TOT (2 páginas no celular) e garante TODAS as lutas da Forja a que você foi convidado e ainda não venceu
 function carPropExtra(){const p=CAR.prop;if(!p)return;const have=new Set(p.lista.map(o=>o.id));let add=0;const eu=CAR.eu.r,rr=id=>(CAR.lutadores.find(f=>f.id==id)||{r:0}).r;
  CAR.lutadores.forEach(f=>{const c=CAR_ROSTER_ID[f.id];if(c&&c.forja&&forjaConv(f.id)&&!have.has(f.id)&&!forjaVenceu(f.id)){p.lista.push({id:f.id,premio:carPremioF(f,eu),st:'p'});have.add(f.id);add++}});
- CAR.lutadores.forEach(f=>{if(p.lista.length<PROP_TOT&&RUA_DES[f.id]&&ruaPend(f.id)&&forjaOk(f)&&!have.has(f.id)){p.lista.push({id:f.id,premio:carPremioF(f,eu),st:'p'});have.add(f.id);add++}});   // novos e revanches da rua entram garantidos
- if(p.lista.length<PROP_TOT){const pool=CAR.lutadores.filter(f=>forjaOk(f)&&!have.has(f.id)&&!(CAR_ROSTER_ID[f.id].forja)).sort((a,b)=>Math.abs(a.r-eu)-Math.abs(b.r-eu)).slice(0,14);
-  while(p.lista.length<PROP_TOT&&pool.length){const f=pool.splice(Math.floor(Math.random()*pool.length),1)[0];p.lista.push({id:f.id,premio:carPremioF(f,eu),st:'p'});add++}}
- while(p.lista.length>PROP_TOT){let k=p.lista.findIndex(o=>o.st=='p'&&!(CAR_ROSTER_ID[o.id]&&CAR_ROSTER_ID[o.id].forja)&&!RUA_DES[o.id]);if(k<0)k=p.lista.findIndex(o=>o.st=='p'&&!(CAR_ROSTER_ID[o.id]&&CAR_ROSTER_ID[o.id].forja));if(k<0)break;p.lista.splice(k,1)}   // abre vaga pros convites da Forja
+ const RUA_MAX=12,nRua=()=>p.lista.filter(o=>propEv(o.id)=='rua').length;   // 15/12: antes o limite de 8 era da lista TODA: com muitos convites da Forja, os novatos da rua nunca entravam. Agora a rua tem o limite dela (12) e a Forja não conta.
+ [...CAR.lutadores].reverse().forEach(f=>{if(nRua()<RUA_MAX&&propEv(f.id)=='rua'&&RUA_DES[f.id]&&ruaPend(f.id)&&forjaOk(f)&&!have.has(f.id)){p.lista.push({id:f.id,premio:carPremioF(f,eu),st:'p'});have.add(f.id);add++}});   // novos e revanches da rua entram garantidos (os mais novos primeiro)
+ if(nRua()<PROP_TOT){const pool=CAR.lutadores.filter(f=>forjaOk(f)&&!have.has(f.id)&&!(CAR_ROSTER_ID[f.id].forja)).sort((a,b)=>Math.abs(a.r-eu)-Math.abs(b.r-eu)).slice(0,14);
+  while(nRua()<PROP_TOT&&pool.length){const f=pool.splice(Math.floor(Math.random()*pool.length),1)[0];p.lista.push({id:f.id,premio:carPremioF(f,eu),st:'p'});add++}}
+ while(nRua()>RUA_MAX){let k=p.lista.findIndex(o=>o.st=='p'&&propEv(o.id)=='rua'&&!RUA_DES[o.id]);if(k<0)k=p.lista.findIndex(o=>o.st=='p'&&propEv(o.id)=='rua');if(k<0)break;p.lista.splice(k,1)}   // só a aba da rua tem teto; os convites da Forja nunca são cortados
  if(add){p.lista.sort((a,b)=>rr(a.id)-rr(b.id));carSalvar()}}
 function forjaDevida(){return CAR.lutadores.filter(f=>{const c=CAR_ROSTER_ID[f.id];return c&&c.forja&&forjaConv(f.id)&&!forjaVenceu(f.id)}).sort((a,b)=>a.r-b.r)[0]}
 function forjaFeitas(){return['forja1','forja2','forja3'].filter(id=>CAR.cartel.some(x=>x.op&&x.op.id==id&&x.res=='V')).length}
@@ -7026,7 +7027,7 @@ function carPropOk(){if(!CAR||!CAR.prop)return;if(CAR.prop.lista)CAR.prop.lista=
   if(fd&&i>=0){p.lista[i]={id:fd.id,premio:carPremioF(fd,CAR.eu.r),st:'p'};const rr=id=>(CAR.lutadores.find(f=>f.id==id)||{r:0}).r;p.lista.sort((a,b)=>rr(a.id)-rr(b.id));carSalvar()}}
  carPropExtra()}
 function CARPL(q,cnt){q=q&&typeof q=='object'?q:{};
- const li=Array.isArray(q.lista)?q.lista.filter(o=>o&&CAR_ROSTER_ID[o.id]).slice(0,PROP_TOT+4).map(o=>({id:o.id,premio:Math.round(carNum(o.premio,0,1e7,0)),st:o.st=='a'||o.st=='r'?o.st:'p'})):[],
+ const li=Array.isArray(q.lista)?q.lista.filter(o=>o&&CAR_ROSTER_ID[o.id]).slice(0,60).map(o=>({id:o.id,premio:Math.round(carNum(o.premio,0,1e7,0)),st:o.st=='a'||o.st=='r'?o.st:'p'})):[],
   m=q.marcada&&typeof q.marcada=='object'&&CAR_ROSTER_ID[q.marcada.id]?{id:q.marcada.id,premio:Math.round(carNum(q.marcada.premio,0,1e7,0)),dia:carDiaOk(q.marcada.dia)?q.marcada.dia:carHoje(),est:Number.isInteger(q.marcada.est)&&q.marcada.est>=0&&q.marcada.est<5?q.marcada.est:-1}:null;
  return{sim:q.sim==null?-1:cnt(q.sim),lista:li,marcada:m,rec:cnt(q.rec),lut:cnt(q.lut),recHoje:Math.min(PROP_REC_MAX,cnt(q.recHoje))}}
 function propAcao(i,ac){const p=CAR.prop,o=p.lista[i];if(!o||o.st!='p'||p.marcada)return;if(ac=='r'&&p.recHoje>=PROP_REC_MAX)return;
